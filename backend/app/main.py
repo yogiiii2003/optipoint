@@ -1,5 +1,6 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -7,6 +8,7 @@ from slowapi.util import get_remote_address
 
 from app.config import settings
 from app.routers import amenities, apartments, optimality
+from app.services import geocoding
 
 limiter = Limiter(key_func=get_remote_address, default_limits=["60/minute"])
 
@@ -30,6 +32,16 @@ app.add_middleware(
 app.include_router(apartments.router, prefix="/api/apartments", tags=["apartments"])
 app.include_router(amenities.router, prefix="/api/amenities", tags=["amenities"])
 app.include_router(optimality.router, prefix="/api/optimality", tags=["optimality"])
+
+
+@app.exception_handler(geocoding.GeocodingUnavailable)
+async def geocoding_unavailable_handler(
+    request: Request, exc: geocoding.GeocodingUnavailable
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "Geocoding service is temporarily unavailable. Try again shortly."},
+    )
 
 
 @app.get("/health")
